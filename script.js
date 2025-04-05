@@ -1,4 +1,4 @@
-import jsQR from 'jsqr';
+import { jsQR } from 'jsqr';
 
 const video = document.getElementById('video');
 const overlayCanvasElement = document.getElementById('overlayCanvas');
