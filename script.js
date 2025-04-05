@@ -1,183 +1,6 @@
 import jsQR from 'jsqr';
 
 const video = document.getElementById('video');
-const canvasElement = document.getElementById('canvas');
-const canvas = canvasElement.getContext('2d');
-const loadingMessage = document.getElementById('loadingMessage');
-const outputContainer = document.getElementById('output');
-const outputMessage = document.getElementById('outputMessage');
-const outputData = document.getElementById('outputData');
-const scanButton = document.getElementById('scanButton');
-
-let scanning = false;
-let stream = null; // To keep track of the camera stream
-
-function drawLine(begin, end, color) {
-    canvas.beginPath();
-    canvas.moveTo(begin.x, begin.y);
-    canvas.lineTo(end.x, end.y);
-    canvas.lineWidth = 4;
-    canvas.strokeStyle = color;
-    canvas.stroke();
-}
-
-function startScanning() {
-    scanning = true;
-    scanButton.disabled = true; // Disable button while scanning
-
-    // Use facingMode: environment to attempt to get the rear camera on mobile
-    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
-        .then(function(s) { // Renamed 'stream' to 's' to avoid conflict
-            stream = s; // Store the stream
-            video.srcObject = stream;
-            video.setAttribute('playsinline', true); // Required to tell iOS safari we don't want fullscreen
-            video.play();
-            requestAnimationFrame(tick);
-        })
-        .catch(function(err) {
-            console.error("Error accessing camera: ", err);
-            loadingMessage.innerText = "Could not access camera. Please ensure permissions are granted.";
-            scanButton.disabled = false; // Re-enable button on error
-            scanning = false;
-        });
-}
-
-function stopScanning() {
-    scanning = false;
-    if (stream) {
-        stream.getTracks().forEach(track => track.stop()); // Stop all tracks
-        video.srcObject = null; // Release the video source
-    }
-    loadingMessage.style.display = 'block'; // Show loading message again
-    loadingMessage.innerText = 'Click "Scan QR Code" to start';
-    outputMessage.innerText = 'No QR code detected.';
-    outputData.innerText = '';
-    scanButton.disabled = false; // Re-enable button
-    canvas.clearRect(0, 0, canvasElement.width, canvasElement.height); // Clear canvas
-    video.style.display = 'none'; // Hide video element when stopped
-}
-
-
-function tick() {
-    if (!scanning) return; // Stop ticking if scanning is false
-
-    loadingMessage.innerText = '⌛ Loading video...';
-    if (video.readyState === video.HAVE_ENOUGH_DATA) {
-        loadingMessage.style.display = 'none';
-        video.style.display = 'block'; // Show video once ready
-
-        canvasElement.height = video.videoHeight;
-        canvasElement.width = video.videoWidth;
-        canvas.drawImage(video, 0, 0, canvasElement.width, canvasElement.height);
-        const imageData = canvas.getImageData(0, 0, canvasElement.width, canvasElement.height);
-        const code = jsQR(imageData.data, imageData.width, imageData.height, {
-            inversionAttempts: 'dontInvert',
-        });
-
-        if (code) {
-            drawLine(code.location.topLeftCorner, code.location.topRightCorner, '#FF3B58');
-            drawLine(code.location.topRightCorner, code.location.bottomRightCorner, '#FF3B58');
-            drawLine(code.location.bottomRightCorner, code.location.bottomLeftCorner, '#FF3B58');
-            drawLine(code.location.bottomLeftCorner, code.location.topLeftCorner, '#FF3B58');
-            outputMessage.innerText = '✅ QR Code Detected!';
-            outputData.innerText = code.data;
-
-            // Optional: Stop scanning after finding a code
-            // stopScanning();
-            // Or automatically open the link if it's a URL
-            if (isValidUrl(code.data)) {
-                 try {
-                    window.open(code.data, '_blank').focus();
-                 } catch (e) {
-                    console.warn("Could not open link automatically", e);
-                    // Fallback or provide a button to open link
-                    outputData.innerHTML = `<a href="${code.data}" target="_blank">${code.data}</a>`;
-                 }
-                 // Stop scanning after opening link
-                 stopScanning();
-            }
-
-
-        } else {
-            outputMessage.innerText = 'Scanning... Point camera at a QR code.';
-            outputData.innerText = '';
-        }
-    }
-    requestAnimationFrame(tick);
-}
-
-function isValidUrl(string) {
-  try {
-    new URL(string);
-    return true;
-  } catch (_) {
-    return false;
-  }
-}
-
-
-// Initial state setup
-loadingMessage.innerText = 'Click "Scan QR Code" to start';
-video.style.display = 'none'; // Hide video initially
-
-scanButton.addEventListener('click', () => {
-    if (!scanning) {
-        startScanning();
-    } else {
-        stopScanning();
-        scanButton.innerText = "Scan QR Code"; // Reset button text
-    }
-});
-
-// Handle visibility change to stop camera when tab is not active
-document.addEventListener("visibilitychange", () => {
-  if (document.hidden && scanning) {
-    stopScanning();
-    scanButton.innerText = "Scan QR Code"; // Reset button text
-     console.log("Tab hidden, stopping scanner.");
-  }
-});
-`````` index.html
-<!DOCTYPE html>
-<html>
-<head>
-    <title>QR Code Scanner</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <link rel="stylesheet" href="style.css">
-</head>
-<body>
-    <div id="container">
-        <h1>QR Code Scanner</h1>
-        <div id="videoContainer">
-             <div id="loadingMessage">Loading video... <br/>Please grant camera permission.</div>
-            <video id="video" playsinline></video>
-            <!-- Canvas for drawing detected QR code bounds (optional display) -->
-            <canvas id="overlayCanvas"></canvas>
-        </div>
-        <!-- Hidden canvas for processing frames -->
-        <canvas id="processingCanvas" style="display: none;"></canvas>
-        <div id="output">
-            <div id="outputMessage">Click "Scan QR Code" to start</div>
-            <div id="outputData"></div>
-        </div>
-         <button id="scanButton">Scan QR Code</button>
-         <button id="stopButton" style="display: none;">Stop Scanner</button>
-    </div>
-
-    <script type="importmap">
-    {
-      "imports": {
-        "jsqr": "https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"
-      }
-    }
-    </script>
-    <script type="module" src="script.js"></script>
-</body>
-</html>
-
-import jsQR from 'jsqr';
-
-const video = document.getElementById('video');
 const overlayCanvasElement = document.getElementById('overlayCanvas');
 const overlayCtx = overlayCanvasElement.getContext('2d');
 const processingCanvasElement = document.getElementById('processingCanvas'); // Hidden canvas for processing
@@ -268,7 +91,14 @@ function startScanning() {
         .catch(function(err) {
             console.error("Error accessing camera: ", err);
             loadingMessage.style.display = 'none';
-            outputMessage.textContent = `Error: ${err.name}. Please grant permission and reload.`;
+            // Provide more user-friendly error messages
+            if (err.name === 'NotAllowedError') {
+                 outputMessage.textContent = 'Camera permission denied. Please allow camera access in your browser settings.';
+            } else if (err.name === 'NotFoundError') {
+                 outputMessage.textContent = 'No camera found. Please ensure a camera is connected and enabled.';
+            } else {
+                 outputMessage.textContent = `Error accessing camera: ${err.name}. Please grant permission and reload.`;
+            }
             outputMessage.className = ''; // Reset class
             scanButton.disabled = false;
             stopButton.style.display = 'none';
@@ -301,14 +131,24 @@ function stopScanning() {
 
 
 function tick() {
-    if (!stream || video.readyState !== video.HAVE_ENOUGH_DATA) {
-        animationFrameId = requestAnimationFrame(tick); // Keep trying if video not ready
+    if (!stream || video.readyState !== video.HAVE_ENOUGH_DATA || video.paused || video.ended) {
+        // If streaming issues occur, request the next frame but don't process
+        // This prevents errors if the stream stops unexpectedly
+        animationFrameId = requestAnimationFrame(tick);
         return;
     }
 
     const now = performance.now();
     if (now - lastScanTime > scanInterval) {
         lastScanTime = now;
+
+        // Ensure canvas dimensions match video in case of orientation change etc.
+        if (overlayCanvasElement.width !== video.videoWidth || overlayCanvasElement.height !== video.videoHeight) {
+            overlayCanvasElement.height = video.videoHeight;
+            overlayCanvasElement.width = video.videoWidth;
+            processingCanvasElement.height = video.videoHeight;
+            processingCanvasElement.width = video.videoWidth;
+        }
 
         // Draw video frame to hidden canvas for processing
         processingCtx.drawImage(video, 0, 0, processingCanvasElement.width, processingCanvasElement.height);
@@ -318,18 +158,22 @@ function tick() {
                 inversionAttempts: 'dontInvert',
             });
 
-            if (code) {
+            if (code && code.data) { // Check if code and code.data are valid
                 drawRectAroundQR(code.location); // Draw rectangle on overlay canvas
                 outputMessage.textContent = 'QR Code Detected!';
                 outputMessage.className = 'found';
 
-                // Check if data is a URL and make it clickable
-                if (isValidUrl(code.data)) {
-                     outputData.innerHTML = `<a href="${code.data}" target="_blank" rel="noopener noreferrer">${code.data}</a>`;
-                     // Optional: Automatically try to open the link
-                     // try { window.open(code.data, '_blank').focus(); } catch (e) { console.warn("Could not open link automatically", e); }
-                } else {
-                    outputData.textContent = code.data;
+                // Avoid updating DOM if the data hasn't changed
+                if (outputData.dataset.lastValue !== code.data) {
+                    // Check if data is a URL and make it clickable
+                    if (isValidUrl(code.data)) {
+                         outputData.innerHTML = `<a href="${code.data}" target="_blank" rel="noopener noreferrer">${code.data}</a>`;
+                         // Optional: Automatically try to open the link (use with caution, can be annoying)
+                         // try { window.open(code.data, '_blank').focus(); } catch (e) { console.warn("Could not open link automatically", e); }
+                    } else {
+                        outputData.textContent = code.data;
+                    }
+                    outputData.dataset.lastValue = code.data; // Store the last value
                 }
 
                 // Optional: Stop scanning automatically after finding a code
@@ -340,29 +184,40 @@ function tick() {
                  // Clear the overlay if no code is found in this frame
                  overlayCtx.clearRect(0, 0, overlayCanvasElement.width, overlayCanvasElement.height);
                  // Keep the 'Scanning...' message if no code was *just* found
+                 // and reset the detected value marker
                  if (outputMessage.className !== 'found') {
                     outputMessage.textContent = 'Scanning...';
                     outputMessage.className = 'scanning';
                  }
+                 // Reset last detected value if nothing is found now
+                 // This prevents the old value sticking if the QR code disappears
+                 // outputData.dataset.lastValue = '';
+                 // outputData.textContent = ''; // Or clear the display
             }
         } catch (err) {
              console.error("Error during QR code processing:", err);
-             // Don't stop scanning, but maybe log error briefly
-             // outputMessage.textContent = 'Error during scan.';
+             // Avoid spamming console; maybe show a temporary UI error
+             // outputMessage.textContent = 'Error during scan processing.';
              // outputMessage.className = '';
+             // Clear overlay on error too
+             overlayCtx.clearRect(0, 0, overlayCanvasElement.width, overlayCanvasElement.height);
         }
     }
 
-    // Continue the loop
-    animationFrameId = requestAnimationFrame(tick);
+    // Continue the loop only if the stream is active
+    if (stream) {
+        animationFrameId = requestAnimationFrame(tick);
+    }
 }
 
 function isValidUrl(string) {
-  // Basic check for http/https protocols
-  return string.startsWith('http://') || string.startsWith('https://');
-  // Or a more robust check:
+  // Basic check for common protocols
+  return /^(https?:\/\/|ftp:\/\/|mailto:)/i.test(string);
+  // A more robust check using the URL constructor:
   /* try {
-    new URL(string);
+    const url = new URL(string);
+    // Optionally restrict protocols
+    // return ['http:', 'https:'].includes(url.protocol);
     return true;
   } catch (_) {
     return false;
@@ -385,4 +240,4 @@ document.addEventListener("visibilitychange", () => {
 // Initial setup
 outputMessage.textContent = 'Click "Scan QR Code" to start';
 outputMessage.className = '';
-
+loadingMessage.style.display = 'none'; // Ensure loading message is hidden initially
